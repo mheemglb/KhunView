@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Construction Timeline Dashboard — ระบบควบคุมงานก่อสร้าง</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap');
+  :root {
+    --primary: #1e3a5f; --primary-light: #2d5a8e; --accent: #f59e0b;
+    --success: #10b981; --danger: #ef4444; --warning: #f97316;
+    --bg: #f0f4f8; --card: #fff; --text: #1e293b; --text-light: #64748b;
+    --border: #e2e8f0; --grid-line: #f1f5f9;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Noto Sans Thai','Segoe UI',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  .header { background:linear-gradient(135deg,var(--primary),var(--primary-light)); padding:24px 32px; color:#fff; box-shadow:0 4px 20px rgba(30,58,95,0.3); }
+  .header-inner { max-width:1500px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; }
+  .header h1 { font-size:24px; font-weight:800; }
+  .header-sub { margin-top:6px; opacity:.85; font-size:14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .header-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+  .date-picker-group { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.12); border-radius:10px; padding:6px 14px; }
+  .date-picker-group label { font-size:12px; font-weight:600; opacity:.9; }
+  .date-picker-group input[type="date"] {
+    background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.3); border-radius:6px;
+    padding:6px 10px; color:#fff; font-family:inherit; font-size:13px; outline:none; cursor:pointer;
+  }
+  .date-picker-group input[type="date"]::-webkit-calendar-picker-indicator { filter:invert(1); cursor:pointer; }
+
+  .duration-group { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.12); border-radius:10px; padding:6px 14px; }
+  .duration-group label { font-size:12px; font-weight:600; opacity:.9; white-space:nowrap; }
+  .duration-group input[type="number"] {
+    background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.3); border-radius:6px;
+    padding:6px 10px; color:#fff; font-family:inherit; font-size:13px; outline:none; width:70px; text-align:center;
+  }
+  .duration-unit { font-size:12px; font-weight:500; opacity:.85; }
+
+  .view-toggle { background:rgba(255,255,255,0.15); border-radius:10px; padding:4px; display:flex; gap:2px; }
+  .view-btn { padding:8px 16px; border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; transition:all .25s; background:transparent; color:#fff; }
+  .view-btn.active { background:#fff; color:var(--primary); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+  .btn-add { padding:10px 20px; background:var(--accent); color:#fff; border:none; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:6px; transition:transform .15s,box-shadow .15s; }
+  .btn-add:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(245,158,11,.4); }
+
+  .btn-summary { padding:10px 20px; background:linear-gradient(135deg,#8b5cf6,#a78bfa); color:#fff; border:none; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:6px; transition:transform .15s,box-shadow .15s; }
+  .btn-summary:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(139,92,246,.4); }
+
+  .content { max-width:1500px; margin:0 auto; padding:24px 32px; }
+
+  .summary-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .summary-card { border-radius:14px; padding:18px 20px; transition:transform .2s; }
+  .summary-card:hover { transform:translateY(-2px); }
+  .summary-icon { font-size:26px; margin-bottom:6px; }
+  .summary-value { font-size:28px; font-weight:800; }
+  .summary-label { font-size:12px; color:var(--text-light); margin-top:4px; }
+
+  /* Mini calendar */
+  .mini-cal { background:var(--card); border-radius:14px; border:1px solid var(--border); padding:20px; margin-bottom:24px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+  .mini-cal h3 { font-size:15px; color:var(--primary); margin-bottom:14px; }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal-day-header { text-align:center; font-size:11px; font-weight:700; color:var(--text-light); padding:6px 0; }
+  .cal-day {
+    text-align:center; padding:8px 4px; border-radius:8px; font-size:12px; cursor:default;
+    position:relative; transition:all .15s; min-height:48px;
+  }
+  .cal-day.empty { background:transparent; }
+  .cal-day.project { background:rgba(30,58,95,.06); }
+  .cal-day.today { background:var(--danger); color:#fff !important; font-weight:700; box-shadow:0 2px 8px rgba(239,68,68,.3); }
+  .cal-day.has-task { cursor:pointer; }
+  .cal-day .day-num { font-weight:600; }
+  .cal-day .task-dots { display:flex; gap:2px; justify-content:center; margin-top:3px; flex-wrap:wrap; }
+  .task-dot { width:6px; height:6px; border-radius:50%; }
+
+  .legend { display:flex; gap:20px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+  .legend-item { display:flex; align-items:center; gap:8px; }
+  .legend-swatch { width:20px; height:12px; border-radius:3px; }
+  .legend-text { font-size:12px; color:var(--text-light); }
+
+  .gantt-wrapper { overflow-x:auto; border-radius:14px; border:1px solid var(--border); background:var(--card); box-shadow:0 4px 16px rgba(0,0,0,.06); }
+  .gantt-header { display:flex; background:var(--primary); }
+  .gantt-header-label { min-width:220px; padding:14px 16px; color:#fff; font-weight:700; font-size:13px; border-right:1px solid rgba(255,255,255,.15); }
+  .gantt-header-cols { flex:1; display:flex; }
+  .gantt-col-header { text-align:center; padding:10px 2px; color:#fff; font-weight:600; border-right:1px solid rgba(255,255,255,.08); display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .col-date { font-size:10px; opacity:.8; }
+  .col-day { font-size:11px; }
+  .col-weekday { font-size:9px; opacity:.7; }
+  .col-weekend { background:rgba(255,255,255,.08); }
+
+  .gantt-row { display:flex; border-bottom:1px solid var(--border); transition:background .15s; }
+  .gantt-row:hover { background:#f8faff !important; }
+  .gantt-worker-info { min-width:220px; padding:14px 16px; border-right:1px solid var(--border); }
+  .worker-name { font-weight:700; font-size:14px; }
+  .worker-role { font-size:11px; color:var(--text-light); margin-top:2px; }
+  .worker-progress-bar { width:100%; height:6px; background:var(--border); border-radius:3px; overflow:hidden; margin-top:8px; }
+  .worker-progress-fill { height:100%; border-radius:3px; transition:width .5s; }
+  .worker-progress-text { font-size:10px; color:var(--text-light); margin-top:3px; }
+
+  .gantt-timeline { flex:1; position:relative; min-height:60px; padding:8px 0; }
+  .gantt-gridline { position:absolute; top:0; bottom:0; width:1px; }
+  .today-marker { position:absolute; top:0; bottom:0; width:2.5px; background:var(--danger); z-index:5; pointer-events:none; border-radius:2px; }
+  .today-marker::before { content:'วันนี้'; position:absolute; top:-2px; left:-14px; font-size:8px; color:var(--danger); font-weight:800; }
+  .weekend-bg { position:absolute; top:0; bottom:0; background:rgba(100,116,139,.04); z-index:0; }
+
+  .task-bar {
+    position:absolute; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.15); transition:all .3s,transform .15s;
+    padding:0 8px; overflow:hidden; z-index:2;
+  }
+  .task-bar:hover { transform:scaleY(1.15); box-shadow:0 4px 14px rgba(0,0,0,.25); z-index:10; }
+  .task-bar.completed { background:linear-gradient(135deg,var(--success),#34d399) !important; }
+  .task-bar.urgent { background:linear-gradient(135deg,var(--danger),#f87171) !important; }
+  .task-bar.normal { background:linear-gradient(135deg,var(--warning),var(--accent)) !important; }
+  .task-text { color:#fff; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .task-actions { position:absolute; right:4px; display:flex; gap:2px; opacity:0; transition:opacity .2s; }
+  .task-bar:hover .task-actions { opacity:1; }
+  .task-action-btn { background:rgba(255,255,255,.35); border:none; border-radius:4px; color:#fff; cursor:pointer; font-size:11px; padding:2px 6px; font-family:inherit; }
+  .task-action-btn:hover { background:rgba(255,255,255,.55); }
+
+  .workers-section { margin-top:28px; }
+  .workers-section h3 { color:var(--primary); font-size:17px; margin-bottom:14px; }
+  .workers-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:16px; }
+  .worker-card { background:var(--card); border-radius:14px; padding:20px; border:1px solid var(--border); box-shadow:0 2px 10px rgba(0,0,0,.04); transition:box-shadow .2s,transform .2s; }
+  .worker-card:hover { box-shadow:0 6px 20px rgba(0,0,0,.08); transform:translateY(-2px); }
+  .worker-card-header { display:flex; justify-content:space-between; align-items:start; margin-bottom:14px; }
+  .worker-card-btns { display:flex; gap:6px; }
+
+  .task-item { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; margin-bottom:8px; border-radius:8px; cursor:pointer; transition:all .2s; }
+  .task-item:hover { transform:translateX(4px); }
+  .task-item.completed { background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.15); }
+  .task-item.pending { background:rgba(239,68,68,.05); border:1px solid rgba(239,68,68,.12); }
+  .task-check { width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:14px; color:#fff; font-weight:700; flex-shrink:0; }
+  .task-item-info { flex:1; margin-left:10px; }
+  .task-item-name { font-size:13px; font-weight:600; }
+  .task-item-name.done { text-decoration:line-through; opacity:.7; }
+  .task-item-days { font-size:11px; color:var(--text-light); margin-top:2px; }
+
+  .btn-primary { padding:8px 16px; background:var(--primary); color:#fff; border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; }
+  .btn-primary:hover { background:var(--primary-light); }
+  .btn-secondary { padding:8px 16px; background:var(--border); color:var(--text); border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:500; font-family:inherit; }
+  .btn-danger-sm { padding:6px 12px; background:var(--border); color:var(--danger); border:none; border-radius:6px; cursor:pointer; font-size:12px; font-family:inherit; }
+  .btn-danger-sm:hover { background:rgba(239,68,68,.1); }
+
+  .modal-overlay { position:fixed; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; z-index:1000; opacity:0; pointer-events:none; transition:opacity .25s; backdrop-filter:blur(4px); }
+  .modal-overlay.active { opacity:1; pointer-events:all; }
+  .modal-box { background:#fff; border-radius:16px; padding:28px; min-width:400px; max-width:500px; box-shadow:0 20px 60px rgba(0,0,0,.3); transform:translateY(20px); transition:transform .25s; }
+  .modal-overlay.active .modal-box { transform:translateY(0); }
+  .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  .modal-header h3 { color:var(--primary); font-size:18px; }
+  .modal-close { background:none; border:none; font-size:22px; cursor:pointer; color:var(--text-light); padding:4px 8px; border-radius:6px; }
+  .form-field { margin-bottom:16px; }
+  .form-field label { display:block; margin-bottom:6px; font-size:13px; font-weight:600; }
+  .form-field input,.form-field select { width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; font-family:inherit; outline:none; transition:border-color .2s; }
+  .form-field input:focus,.form-field select:focus { border-color:var(--primary); }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:24px; }
+  .empty-state { text-align:center; padding:20px; color:var(--text-light); font-size:13px; }
+
+  /* ===== SUMMARY MODAL ===== */
+  .summary-modal-box { background:#fff; border-radius:20px; padding:0; min-width:700px; max-width:900px; max-height:90vh; box-shadow:0 20px 60px rgba(0,0,0,.3); transform:translateY(20px); transition:transform .25s; overflow:hidden; display:flex; flex-direction:column; }
+  .modal-overlay.active .summary-modal-box { transform:translateY(0); }
+  .summary-modal-header { background:linear-gradient(135deg,#8b5cf6,#6d28d9); padding:24px 28px; color:#fff; display:flex; justify-content:space-between; align-items:center; }
+  .summary-modal-header h3 { font-size:20px; font-weight:800; }
+  .summary-modal-body { padding:28px; overflow-y:auto; flex:1; }
+
+  .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:28px; }
+  .stat-box { text-align:center; border-radius:14px; padding:18px 12px; }
+  .stat-box .stat-num { font-size:32px; font-weight:800; }
+  .stat-box .stat-label { font-size:12px; margin-top:4px; opacity:.7; }
+
+  .chart-section { margin-bottom:28px; }
+  .chart-title { font-size:15px; font-weight:700; color:var(--primary); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+
+  /* Donut chart */
+  .donut-container { display:flex; align-items:center; gap:32px; justify-content:center; }
+  .donut-svg { width:180px; height:180px; }
+  .donut-center-text { font-size:28px; font-weight:800; fill:var(--primary); }
+  .donut-center-sub { font-size:11px; fill:var(--text-light); }
+  .donut-legend { display:flex; flex-direction:column; gap:10px; }
+  .donut-legend-item { display:flex; align-items:center; gap:10px; font-size:13px; }
+  .donut-legend-swatch { width:14px; height:14px; border-radius:4px; flex-shrink:0; }
+
+  /* Bar chart */
+  .bar-chart { display:flex; flex-direction:column; gap:12px; }
+  .bar-row { display:flex; align-items:center; gap:12px; }
+  .bar-label { width:120px; font-size:13px; font-weight:600; text-align:right; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-track { flex:1; height:28px; background:var(--border); border-radius:8px; overflow:hidden; position:relative; }
+  .bar-fill { height:100%; border-radius:8px; transition:width .8s ease; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; min-width:fit-content; }
+  .bar-fill span { color:#fff; font-size:11px; font-weight:700; white-space:nowrap; }
+  .bar-value { font-size:12px; font-weight:600; color:var(--text-light); width:60px; text-align:left; }
+
+  /* Timeline completed */
+  .timeline-list { display:flex; flex-direction:column; gap:0; position:relative; padding-left:24px; }
+  .timeline-list::before { content:''; position:absolute; left:11px; top:8px; bottom:8px; width:2px; background:linear-gradient(to bottom,var(--success),var(--primary-light)); border-radius:2px; }
+  .timeline-item { position:relative; padding:10px 16px; background:rgba(16,185,129,.06); border-radius:10px; margin-bottom:8px; }
+  .timeline-item::before { content:''; position:absolute; left:-17px; top:14px; width:10px; height:10px; background:var(--success); border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 2px var(--success); }
+  .timeline-item .tl-name { font-size:13px; font-weight:700; color:var(--text); }
+  .timeline-item .tl-meta { font-size:11px; color:var(--text-light); margin-top:2px; }
+
+  .pending-section { margin-top:8px; }
+  .pending-item { display:flex; align-items:center; gap:10px; padding:8px 12px; background:rgba(239,68,68,.04); border-radius:8px; margin-bottom:6px; border-left:3px solid var(--danger); }
+  .pending-item.overdue { border-left-color:var(--danger); background:rgba(239,68,68,.08); }
+  .pending-item.upcoming { border-left-color:var(--accent); background:rgba(245,158,11,.06); }
+  .pending-item .pi-name { font-size:13px; font-weight:600; }
+  .pending-item .pi-meta { font-size:11px; color:var(--text-light); }
+  .pending-badge { font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; color:#fff; }
+
+  @media(max-width:768px) {
+    .summary-grid { grid-template-columns:repeat(2,1fr); }
+    .header-inner { flex-direction:column; align-items:flex-start; }
+    .content { padding:16px; }
+    .cal-grid { gap:2px; }
+    .summary-modal-box { min-width:auto; width:95vw; }
+    .stat-row { grid-template-columns:repeat(2,1fr); }
+    .donut-container { flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>🏗️ Construction Timeline Dashboard</h1>
+      <div class="header-sub">
+        <span>ระยะเวลา <strong id="totalDaysSpan">40</strong> วัน (<span id="totalMonthsSpan"></span>)</span>
+        <span>|</span>
+        <span>วันนี้: <strong id="todayDateSpan"></strong></span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="date-picker-group">
+        <label>📅 วันเริ่ม:</label>
+        <input type="date" id="projectStartDate" onchange="onStartDateChange()">
+      </div>
+      <div class="duration-group">
+        <label>📏 ระยะเวลา:</label>
+        <input type="number" id="projectMonths" min="1" max="36" value="2" onchange="onMonthsChange()">
+        <span class="duration-unit">เดือน</span>
+      </div>
+      <div class="view-toggle">
+        <button class="view-btn active" data-view="day" onclick="setView('day')">รายวัน</button>
+        <button class="view-btn" data-view="week" onclick="setView('week')">รายสัปดาห์</button>
+        <button class="view-btn" data-view="month" onclick="setView('month')">รายเดือน</button>
+      </div>
+      <button class="btn-summary" onclick="openSummaryModal()">
+        📊 สรุปงาน
+      </button>
+      <button class="btn-add" onclick="openModal('AddWorker')">
+        <span style="font-size:20px">+</span> เพิ่มช่าง
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+  <div class="summary-grid" id="summaryGrid"></div>
+  <div class="mini-cal" id="miniCalSection"></div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(135deg,var(--success),#34d399)"></div><span class="legend-text">เสร็จแล้ว (คลิกเพื่อสลับ)</span></div>
+    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(135deg,var(--danger),#f87171)"></div><span class="legend-text">ยังไม่เสร็จ (เร่งด่วน)</span></div>
+    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(135deg,var(--warning),var(--accent))"></div><span class="legend-text">ยังไม่เสร็จ (ตามกำหนด)</span></div>
+  </div>
+
+  <div class="gantt-wrapper"><div class="gantt" id="ganttChart"></div></div>
+
+  <div class="workers-section">
+    <h3>👷 รายชื่อช่างและงาน</h3>
+    <div class="workers-grid" id="workerCards"></div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="modalAddWorker">
+  <div class="modal-box">
+    <div class="modal-header"><h3>เพิ่มช่างใหม่</h3><button class="modal-close" onclick="closeAllModals()">✕</button></div>
+    <div class="form-field"><label>ชื่อช่าง</label><input id="inputWorkerName" placeholder="เช่น ช่างสมศักดิ์"></div>
+    <div class="form-field"><label>ตำแหน่ง / บทบาท</label><input id="inputWorkerRole" placeholder="เช่น ช่างไม้, ช่างปูน"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeAllModals()">ยกเลิก</button>
+      <button class="btn-primary" onclick="addWorker()">เพิ่มช่าง</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalAddTask">
+  <div class="modal-box">
+    <div class="modal-header"><h3>เพิ่มงานใหม่</h3><button class="modal-close" onclick="closeAllModals()">✕</button></div>
+    <div class="form-field"><label>ให้ช่าง</label><select id="inputTaskWorker"></select></div>
+    <div class="form-field"><label>ชื่องาน</label><input id="inputTaskName" placeholder="เช่น เทพื้น, ก่ออิฐ"></div>
+    <div class="form-field"><label>วันที่เริ่ม</label><input id="inputTaskStartDate" type="date"></div>
+    <div class="form-field"><label>จำนวนวัน</label><input id="inputTaskDuration" type="number" min="1" max="365" value="3"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeAllModals()">ยกเลิก</button>
+      <button class="btn-primary" onclick="addTask()">เพิ่มงาน</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditTask">
+  <div class="modal-box">
+    <div class="modal-header"><h3>แก้ไขงาน</h3><button class="modal-close" onclick="closeAllModals()">✕</button></div>
+    <div class="form-field"><label>ชื่องาน</label><input id="editTaskName"></div>
+    <div class="form-field"><label>วันที่เริ่ม</label><input id="editTaskStartDate" type="date"></div>
+    <div class="form-field"><label>จำนวนวัน</label><input id="editTaskDuration" type="number" min="1" max="365"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeAllModals()">ยกเลิก</button>
+      <button class="btn-primary" onclick="saveEditTask()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Modal -->
+<div class="modal-overlay" id="modalSummary">
+  <div class="summary-modal-box">
+    <div class="summary-modal-header">
+      <h3>📊 สรุปภาพรวมโปรเจกต์</h3>
+      <button class="modal-close" style="color:#fff;font-size:24px" onclick="closeAllModals()">✕</button>
+    </div>
+    <div class="summary-modal-body" id="summaryModalBody"></div>
+  </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+let TOTAL_DAYS = 40;
+let PROJECT_MONTHS = 2;
+const THAI_DAYS = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+const THAI_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const THAI_MONTHS_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const WORKER_COLORS = ['#3b82f6','#ef4444','#10b981','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#f97316','#6366f1','#14b8a6'];
+
+let projectStart = new Date(2026, 2, 21);
+let currentView = 'day';
+let nextId = 1000;
+let editingWorkerId = null, editingTaskId = null;
+
+let workers = [
+  { id:1, name:"ช่างสมชาย", role:"หัวหน้าช่าง", tasks:[
+    { id:101, name:"เตรียมพื้นที่", startDay:1, duration:3, completed:true },
+    { id:102, name:"วางผังอาคาร", startDay:4, duration:2, completed:true },
+    { id:103, name:"ตรวจสอบแบบ", startDay:20, duration:3, completed:false },
+  ]},
+  { id:2, name:"ช่างวิชัย", role:"ช่างโครงสร้าง", tasks:[
+    { id:201, name:"ขุดฐานราก", startDay:4, duration:5, completed:true },
+    { id:202, name:"เทฐานราก", startDay:9, duration:4, completed:false },
+    { id:203, name:"ตั้งเสา", startDay:13, duration:6, completed:false },
+  ]},
+  { id:3, name:"ช่างประเสริฐ", role:"ช่างไม้", tasks:[
+    { id:301, name:"ทำไม้แบบ", startDay:7, duration:5, completed:false },
+    { id:302, name:"ติดตั้งโครงหลังคา", startDay:20, duration:8, completed:false },
+  ]},
+  { id:4, name:"ช่างอนันต์", role:"ช่างปูน", tasks:[
+    { id:401, name:"ก่ออิฐ", startDay:15, duration:8, completed:false },
+    { id:402, name:"ฉาบปูน", startDay:25, duration:7, completed:false },
+  ]},
+  { id:5, name:"ช่างเดช", role:"ช่างไฟฟ้า/ประปา", tasks:[
+    { id:501, name:"เดินท่อประปา", startDay:18, duration:5, completed:false },
+    { id:502, name:"เดินสายไฟ", startDay:23, duration:6, completed:false },
+    { id:503, name:"ติดตั้งอุปกรณ์", startDay:33, duration:5, completed:false },
+  ]},
+  { id:6, name:"ช่างมานะ", role:"ช่างทาสี", tasks:[
+    { id:601, name:"รองพื้น", startDay:32, duration:3, completed:false },
+    { id:602, name:"ทาสีจริง", startDay:35, duration:5, completed:false },
+  ]},
+];
+
+// ==================== DATE HELPERS ====================
+function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+function dayToDate(day) { return addDays(projectStart, day - 1); }
+function dateToDay(d) { return Math.round((d - projectStart) / 86400000) + 1; }
+function fmtDate(d) { return `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; }
+function fmtDateShort(d) { return `${d.getDate()}/${d.getMonth()+1}`; }
+function fmtISO(d) { return d.toISOString().split('T')[0]; }
+function isSameDay(a, b) { return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function getTodayDayNum() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  return dateToDay(today);
+}
+function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
+
+function calcTotalDaysFromMonths(months) {
+  const end = new Date(projectStart);
+  end.setMonth(end.getMonth() + months);
+  return Math.round((end - projectStart) / 86400000);
+}
+
+// ==================== INIT ====================
+function init() {
+  document.getElementById('projectStartDate').value = fmtISO(projectStart);
+  document.getElementById('projectMonths').value = PROJECT_MONTHS;
+  TOTAL_DAYS = calcTotalDaysFromMonths(PROJECT_MONTHS);
+  render();
+}
+
+function onStartDateChange() {
+  const v = document.getElementById('projectStartDate').value;
+  if (v) {
+    projectStart = new Date(v + 'T00:00:00');
+    TOTAL_DAYS = calcTotalDaysFromMonths(PROJECT_MONTHS);
+    render();
+  }
+}
+
+function onMonthsChange() {
+  const v = parseInt(document.getElementById('projectMonths').value);
+  if (v && v >= 1 && v <= 36) {
+    PROJECT_MONTHS = v;
+    TOTAL_DAYS = calcTotalDaysFromMonths(PROJECT_MONTHS);
+    render();
+  }
+}
+
+// ==================== RENDER ====================
+function render() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const endDate = addDays(projectStart, TOTAL_DAYS - 1);
+  document.getElementById('todayDateSpan').textContent = fmtDate(today);
+  document.getElementById('totalDaysSpan').textContent = TOTAL_DAYS;
+  document.getElementById('totalMonthsSpan').textContent = PROJECT_MONTHS + ' เดือน';
+  renderSummary();
+  renderMiniCalendar();
+  renderGantt();
+  renderWorkerCards();
+}
+
+function renderSummary() {
+  let totalTasks=0, completedTasks=0;
+  workers.forEach(w => w.tasks.forEach(t => { totalTasks++; if(t.completed) completedTasks++; }));
+  const progress = totalTasks ? Math.round(completedTasks/totalTasks*100) : 0;
+  const todayNum = getTodayDayNum();
+  const daysLeft = Math.max(0, TOTAL_DAYS - todayNum + 1);
+
+  const cards = [
+    { icon:"📊", value:progress+"%", label:"ความคืบหน้ารวม", color:"var(--primary)" },
+    { icon:"📋", value:totalTasks, label:"งานทั้งหมด", color:"var(--accent)" },
+    { icon:"✅", value:completedTasks, label:"งานเสร็จแล้ว", color:"var(--success)" },
+    { icon:"⏳", value:daysLeft>0?daysLeft+" วัน":"หมดเวลา", label:"เหลืออีก", color:daysLeft>10?"var(--primary-light)":"var(--danger)" },
+  ];
+  document.getElementById('summaryGrid').innerHTML = cards.map(c => `
+    <div class="summary-card" style="background:linear-gradient(135deg,${c.color}11,${c.color}08);border:1px solid ${c.color}22">
+      <div class="summary-icon">${c.icon}</div>
+      <div class="summary-value" style="color:${c.color}">${c.value}</div>
+      <div class="summary-label">${c.label}</div>
+    </div>`).join('');
+}
+
+function renderMiniCalendar() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const endDate = addDays(projectStart, TOTAL_DAYS - 1);
+
+  const startMonth = new Date(projectStart.getFullYear(), projectStart.getMonth(), 1);
+  const endMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+  const months = [];
+  let cur = new Date(startMonth);
+  while (cur <= endMonth) { months.push(new Date(cur)); cur.setMonth(cur.getMonth() + 1); }
+
+  let html = `<h3>📅 ปฏิทินโปรเจกต์: ${fmtDate(projectStart)} — ${fmtDate(endDate)}</h3>`;
+  html += `<div style="display:flex;gap:24px;overflow-x:auto;padding:10px 0;flex-wrap:wrap">`;
+
+  months.forEach(month => {
+    const y = month.getFullYear(), m = month.getMonth();
+    const daysInMonth = new Date(y, m+1, 0).getDate();
+    const firstDow = new Date(y, m, 1).getDay();
+
+    html += `<div style="min-width:260px;flex-shrink:0">`;
+    html += `<div style="text-align:center;font-weight:700;color:var(--primary);margin-bottom:8px;font-size:14px">${THAI_MONTHS_FULL[m]} ${y+543}</div>`;
+    html += `<div class="cal-grid">`;
+
+    THAI_DAYS.forEach(d => { html += `<div class="cal-day-header">${d}</div>`; });
+
+    for (let i = 0; i < firstDow; i++) html += `<div class="cal-day empty"></div>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = new Date(y, m, d);
+      const dayNum = dateToDay(date);
+      const isProjectDay = dayNum >= 1 && dayNum <= TOTAL_DAYS;
+      const isToday = isSameDay(date, today);
+
+      const tasksOnDay = [];
+      if (isProjectDay) {
+        workers.forEach(w => w.tasks.forEach(t => {
+          if (dayNum >= t.startDay && dayNum < t.startDay + t.duration) tasksOnDay.push(t);
+        }));
+      }
+
+      let cls = 'cal-day';
+      if (isProjectDay) cls += ' project';
+      if (isToday) cls += ' today';
+      if (tasksOnDay.length) cls += ' has-task';
+
+      let dots = '';
+      if (tasksOnDay.length > 0) {
+        dots = '<div class="task-dots">' + tasksOnDay.slice(0,5).map(t =>
+          `<div class="task-dot" style="background:${t.completed?'var(--success)':'var(--danger)'}"></div>`
+        ).join('') + '</div>';
+      }
+
+      const tooltip = tasksOnDay.length ? tasksOnDay.map(t => `${t.completed?'✓ ':''}${t.name}`).join('\n') : '';
+      html += `<div class="${cls}" title="${tooltip}"><div class="day-num">${d}</div>${dots}</div>`;
+    }
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+  document.getElementById('miniCalSection').innerHTML = html;
+}
+
+function renderGantt() {
+  const todayNum = getTodayDayNum();
+  const totalSpan = TOTAL_DAYS;
+
+  // For large timelines in day view, cap visible columns and show scrollable
+  const showDayView = currentView === 'day' && TOTAL_DAYS <= 90;
+
+  let colsHtml = '';
+  if (currentView === 'day' && showDayView) {
+    for (let i = 1; i <= TOTAL_DAYS; i++) {
+      const d = dayToDate(i);
+      const we = isWeekend(d) ? ' col-weekend' : '';
+      colsHtml += `<div class="gantt-col-header${we}" style="flex:1">
+        <span class="col-day">${d.getDate()}</span>
+        <span class="col-weekday">${THAI_DAYS[d.getDay()]}</span>
+        <span class="col-date">${THAI_MONTHS[d.getMonth()]}</span>
+      </div>`;
+    }
+  } else if (currentView === 'week' || (currentView === 'day' && !showDayView)) {
+    const weekCount = Math.ceil(TOTAL_DAYS / 7);
+    for (let w = 0; w < weekCount; w++) {
+      const s = w*7+1, e = Math.min((w+1)*7, TOTAL_DAYS);
+      const sd = dayToDate(s), ed = dayToDate(e);
+      colsHtml += `<div class="gantt-col-header" style="flex:${e-s+1}">
+        <span class="col-day">สัปดาห์ ${w+1}</span>
+        <span class="col-date">${fmtDateShort(sd)} - ${fmtDateShort(ed)}</span>
+      </div>`;
+    }
+  } else {
+    // Month view
+    const startM = new Date(projectStart.getFullYear(), projectStart.getMonth(), 1);
+    const endDate = addDays(projectStart, TOTAL_DAYS - 1);
+    const endM = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    let cm = new Date(startM);
+    while (cm <= endM) {
+      const mStart = Math.max(1, dateToDay(cm));
+      const mEnd_ = new Date(cm.getFullYear(), cm.getMonth() + 1, 0);
+      const mEnd = Math.min(TOTAL_DAYS, dateToDay(mEnd_));
+      const span = mEnd - mStart + 1;
+      if (span > 0) {
+        colsHtml += `<div class="gantt-col-header" style="flex:${span}">
+          <span class="col-day">${THAI_MONTHS_FULL[cm.getMonth()]}</span>
+          <span class="col-date">${cm.getFullYear()+543}</span>
+        </div>`;
+      }
+      cm.setMonth(cm.getMonth() + 1);
+    }
+  }
+
+  const minW = (currentView === 'day' && showDayView) ? Math.max(1400, TOTAL_DAYS * 36) : 800;
+  let html = `<div style="min-width:${minW}px">`;
+  html += `<div class="gantt-header"><div class="gantt-header-label">ช่าง / งาน</div><div class="gantt-header-cols">${colsHtml}</div></div>`;
+
+  workers.forEach((worker, wIdx) => {
+    const completed = worker.tasks.filter(t=>t.completed).length;
+    const pct = worker.tasks.length ? Math.round(completed/worker.tasks.length*100) : 0;
+    const rowH = Math.max(60, worker.tasks.length*38+16);
+    const bg = wIdx%2===0 ? '#fff' : '#fafbfd';
+    const progColor = pct===100 ? 'var(--success)' : 'linear-gradient(90deg,var(--primary),var(--accent))';
+
+    html += `<div class="gantt-row" style="background:${bg}">
+      <div class="gantt-worker-info">
+        <div class="worker-name">${worker.name}</div>
+        <div class="worker-role">${worker.role}</div>
+        <div class="worker-progress-bar"><div class="worker-progress-fill" style="width:${pct}%;background:${progColor}"></div></div>
+        <div class="worker-progress-text">${pct}% สำเร็จ</div>
+      </div>
+      <div class="gantt-timeline" style="height:${rowH}px">`;
+
+    // Weekend backgrounds
+    if (currentView === 'day' && showDayView) {
+      for (let i = 1; i <= TOTAL_DAYS; i++) {
+        if (isWeekend(dayToDate(i))) {
+          html += `<div class="weekend-bg" style="left:${((i-1)/totalSpan)*100}%;width:${(1/totalSpan)*100}%"></div>`;
+        }
+      }
+    }
+
+    // Grid lines
+    if (currentView === 'day' && showDayView) {
+      for (let i = 1; i <= TOTAL_DAYS; i++) {
+        const d = dayToDate(i);
+        const color = d.getDay()===1 ? 'var(--border)' : 'var(--grid-line)';
+        html += `<div class="gantt-gridline" style="left:${((i-1)/totalSpan)*100}%;background:${color}"></div>`;
+      }
+    }
+
+    // Today marker
+    if (todayNum >= 1 && todayNum <= TOTAL_DAYS) {
+      html += `<div class="today-marker" style="left:${((todayNum-0.5)/totalSpan)*100}%"></div>`;
+    }
+
+    // Tasks
+    worker.tasks.forEach((task, tIdx) => {
+      const left = ((task.startDay-1)/totalSpan)*100;
+      const width = (task.duration/totalSpan)*100;
+      const top = tIdx*38+8;
+      let cls = 'task-bar ';
+      if (task.completed) cls += 'completed';
+      else if (task.startDay + task.duration - 1 < todayNum) cls += 'urgent';
+      else cls += 'normal';
+
+      const sd = dayToDate(task.startDay), ed = dayToDate(task.startDay + task.duration - 1);
+      const tooltip = `${task.name}\n${fmtDate(sd)} — ${fmtDate(ed)} (${task.duration} วัน)\nคลิกเพื่อ${task.completed?'ยกเลิก':'ทำเครื่องหมายเสร็จ'}`;
+
+      html += `<div class="${cls}" style="left:${left}%;width:${width}%;top:${top}px" title="${tooltip}" onclick="toggleTask(${worker.id},${task.id})">
+        <span class="task-text">${task.completed?'✓ ':''}${task.name} (${task.duration}ว.)</span>
+        <div class="task-actions">
+          <button class="task-action-btn" onclick="event.stopPropagation();openEditTask(${worker.id},${task.id})">✎</button>
+          <button class="task-action-btn" onclick="event.stopPropagation();deleteTask(${worker.id},${task.id})">✕</button>
+        </div>
+      </div>`;
+    });
+
+    html += `</div></div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('ganttChart').innerHTML = html;
+}
+
+function renderWorkerCards() {
+  let html = '';
+  workers.forEach(worker => {
+    const completed = worker.tasks.filter(t=>t.completed).length;
+    const pct = worker.tasks.length ? Math.round(completed/worker.tasks.length*100) : 0;
+
+    html += `<div class="worker-card">
+      <div class="worker-card-header">
+        <div><div class="worker-name">${worker.name}</div><div class="worker-role" style="margin-top:2px">${worker.role} — ${pct}% สำเร็จ</div></div>
+        <div class="worker-card-btns">
+          <button class="btn-primary" style="padding:6px 12px;font-size:12px" onclick="openAddTaskForWorker(${worker.id})">+ งาน</button>
+          <button class="btn-danger-sm" onclick="deleteWorker(${worker.id})">ลบ</button>
+        </div>
+      </div>`;
+    if (!worker.tasks.length) html += `<div class="empty-state">ยังไม่มีงาน</div>`;
+    worker.tasks.forEach(task => {
+      const cls = task.completed ? 'completed' : 'pending';
+      const sd = dayToDate(task.startDay), ed = dayToDate(task.startDay + task.duration - 1);
+      html += `<div class="task-item ${cls}" onclick="toggleTask(${worker.id},${task.id})">
+        <div style="display:flex;align-items:center">
+          <div class="task-check" style="background:${task.completed?'var(--success)':'var(--danger)'}">${task.completed?'✓':''}</div>
+          <div class="task-item-info">
+            <div class="task-item-name ${task.completed?'done':''}">${task.name}</div>
+            <div class="task-item-days">${fmtDate(sd)} — ${fmtDate(ed)} (${task.duration} วัน)</div>
+          </div>
+        </div>
+        <button class="task-action-btn" style="background:var(--border);color:var(--text-light);font-size:13px" onclick="event.stopPropagation();openEditTask(${worker.id},${task.id})">✎</button>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  document.getElementById('workerCards').innerHTML = html;
+}
+
+// ==================== SUMMARY MODAL ====================
+function openSummaryModal() {
+  const body = document.getElementById('summaryModalBody');
+  let totalTasks = 0, completedTasks = 0, pendingTasks = 0, overdueTasks = 0;
+  let totalDurationDone = 0, totalDurationAll = 0;
+  const todayNum = getTodayDayNum();
+
+  const completedList = [];
+  const pendingList = [];
+
+  workers.forEach(w => {
+    w.tasks.forEach(t => {
+      totalTasks++;
+      totalDurationAll += t.duration;
+      if (t.completed) {
+        completedTasks++;
+        totalDurationDone += t.duration;
+        completedList.push({ ...t, workerName: w.name });
+      } else {
+        pendingTasks++;
+        const isOverdue = t.startDay + t.duration - 1 < todayNum;
+        if (isOverdue) overdueTasks++;
+        pendingList.push({ ...t, workerName: w.name, overdue: isOverdue });
+      }
+    });
+  });
+
+  const progress = totalTasks ? Math.round(completedTasks / totalTasks * 100) : 0;
+  const daysLeft = Math.max(0, TOTAL_DAYS - todayNum + 1);
+  const daysUsed = Math.max(0, todayNum - 1);
+  const timeProgress = Math.min(100, Math.round((daysUsed / TOTAL_DAYS) * 100));
+
+  // Sort completed by startDay
+  completedList.sort((a, b) => a.startDay - b.startDay);
+  // Sort pending: overdue first, then by startDay
+  pendingList.sort((a, b) => (b.overdue - a.overdue) || (a.startDay - b.startDay));
+
+  let html = '';
+
+  // Stats row
+  html += `<div class="stat-row">
+    <div class="stat-box" style="background:linear-gradient(135deg,#ede9fe,#f5f3ff)">
+      <div class="stat-num" style="color:#7c3aed">${progress}%</div>
+      <div class="stat-label" style="color:#7c3aed">ความคืบหน้า</div>
+    </div>
+    <div class="stat-box" style="background:linear-gradient(135deg,#d1fae5,#ecfdf5)">
+      <div class="stat-num" style="color:#059669">${completedTasks}</div>
+      <div class="stat-label" style="color:#059669">งานเสร็จแล้ว</div>
+    </div>
+    <div class="stat-box" style="background:linear-gradient(135deg,#fee2e2,#fef2f2)">
+      <div class="stat-num" style="color:#dc2626">${overdueTasks}</div>
+      <div class="stat-label" style="color:#dc2626">งานเลยกำหนด</div>
+    </div>
+    <div class="stat-box" style="background:linear-gradient(135deg,#fef3c7,#fffbeb)">
+      <div class="stat-num" style="color:#d97706">${daysLeft}<span style="font-size:14px"> วัน</span></div>
+      <div class="stat-label" style="color:#d97706">เหลืออีก</div>
+    </div>
+  </div>`;
+
+  // Donut Chart - Task Status
+  html += `<div class="chart-section">
+    <div class="chart-title">🍩 สัดส่วนสถานะงาน</div>
+    <div class="donut-container">
+      ${createDonutSVG(completedTasks, pendingTasks - overdueTasks, overdueTasks, progress)}
+      <div class="donut-legend">
+        <div class="donut-legend-item">
+          <div class="donut-legend-swatch" style="background:#10b981"></div>
+          <span>เสร็จแล้ว: <strong>${completedTasks}</strong> งาน</span>
+        </div>
+        <div class="donut-legend-item">
+          <div class="donut-legend-swatch" style="background:#f59e0b"></div>
+          <span>รอดำเนินการ: <strong>${pendingTasks - overdueTasks}</strong> งาน</span>
+        </div>
+        <div class="donut-legend-item">
+          <div class="donut-legend-swatch" style="background:#ef4444"></div>
+          <span>เลยกำหนด: <strong>${overdueTasks}</strong> งาน</span>
+        </div>
+        <div class="donut-legend-item" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+          <div class="donut-legend-swatch" style="background:linear-gradient(90deg,#8b5cf6,#c4b5fd)"></div>
+          <span>เวลาผ่านไป: <strong>${timeProgress}%</strong> (${daysUsed}/${TOTAL_DAYS} วัน)</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  // Bar Chart - Worker Progress
+  html += `<div class="chart-section">
+    <div class="chart-title">📊 ความคืบหน้าแต่ละช่าง</div>
+    <div class="bar-chart">`;
+
+  workers.forEach((w, i) => {
+    const done = w.tasks.filter(t => t.completed).length;
+    const total = w.tasks.length;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    const color = WORKER_COLORS[i % WORKER_COLORS.length];
+    html += `<div class="bar-row">
+      <div class="bar-label">${w.name}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${Math.max(pct, 8)}%;background:linear-gradient(90deg,${color},${color}cc)">
+          <span>${pct}%</span>
+        </div>
+      </div>
+      <div class="bar-value">${done}/${total} งาน</div>
+    </div>`;
+  });
+
+  html += `</div></div>`;
+
+  // Completed Tasks Timeline
+  if (completedList.length > 0) {
+    html += `<div class="chart-section">
+      <div class="chart-title">✅ งานที่เสร็จแล้ว</div>
+      <div class="timeline-list">`;
+    completedList.forEach(t => {
+      const sd = dayToDate(t.startDay), ed = dayToDate(t.startDay + t.duration - 1);
+      html += `<div class="timeline-item">
+        <div class="tl-name">${t.name}</div>
+        <div class="tl-meta">${t.workerName} — ${fmtDate(sd)} ถึง ${fmtDate(ed)} (${t.duration} วัน)</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Pending/Overdue Tasks
+  if (pendingList.length > 0) {
+    html += `<div class="chart-section">
+      <div class="chart-title">⏳ งานที่ยังไม่เสร็จ</div>
+      <div class="pending-section">`;
+    pendingList.forEach(t => {
+      const sd = dayToDate(t.startDay), ed = dayToDate(t.startDay + t.duration - 1);
+      const cls = t.overdue ? 'overdue' : 'upcoming';
+      const badge = t.overdue
+        ? `<span class="pending-badge" style="background:var(--danger)">เลยกำหนด</span>`
+        : `<span class="pending-badge" style="background:var(--accent)">รอดำเนินการ</span>`;
+      html += `<div class="pending-item ${cls}">
+        <div style="flex:1">
+          <div class="pi-name">${t.name} ${badge}</div>
+          <div class="pi-meta">${t.workerName} — ${fmtDate(sd)} ถึง ${fmtDate(ed)} (${t.duration} วัน)</div>
+        </div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Work Volume by Day (mini sparkline)
+  html += `<div class="chart-section">
+    <div class="chart-title">📈 ปริมาณงานรายวัน</div>
+    ${createSparklineChart()}
+  </div>`;
+
+  body.innerHTML = html;
+  document.getElementById('modalSummary').classList.add('active');
+}
+
+function createDonutSVG(done, pending, overdue, pct) {
+  const total = done + pending + overdue;
+  if (total === 0) return '<svg class="donut-svg" viewBox="0 0 180 180"><circle cx="90" cy="90" r="70" fill="none" stroke="#e2e8f0" stroke-width="18"/><text x="90" y="90" text-anchor="middle" class="donut-center-text" dy="8">0%</text></svg>';
+
+  const r = 70, cx = 90, cy = 90, sw = 18;
+  const circ = 2 * Math.PI * r;
+
+  const segments = [];
+  if (done > 0) segments.push({ value: done, color: '#10b981' });
+  if (pending > 0) segments.push({ value: pending, color: '#f59e0b' });
+  if (overdue > 0) segments.push({ value: overdue, color: '#ef4444' });
+
+  let paths = '';
+  let offset = 0;
+  segments.forEach(seg => {
+    const len = (seg.value / total) * circ;
+    const gap = total > 1 ? 3 : 0;
+    paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${seg.color}" stroke-width="${sw}"
+      stroke-dasharray="${Math.max(0, len - gap)} ${circ - Math.max(0, len - gap)}"
+      stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"
+      style="transition:stroke-dasharray .8s ease"/>`;
+    offset += len;
+  });
+
+  return `<svg class="donut-svg" viewBox="0 0 180 180">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="${sw}"/>
+    ${paths}
+    <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="donut-center-text">${pct}%</text>
+    <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="donut-center-sub">สำเร็จ</text>
+  </svg>`;
+}
+
+function createSparklineChart() {
+  // Calculate tasks active per day
+  const maxDay = Math.min(TOTAL_DAYS, 120); // Cap for display
+  const step = maxDay > 60 ? Math.ceil(maxDay / 60) : 1;
+  const data = [];
+  let maxVal = 0;
+
+  for (let d = 1; d <= maxDay; d += step) {
+    let count = 0;
+    workers.forEach(w => w.tasks.forEach(t => {
+      const endRange = Math.min(d + step - 1, maxDay);
+      for (let dd = d; dd <= endRange; dd++) {
+        if (dd >= t.startDay && dd < t.startDay + t.duration) { count++; break; }
+      }
+    }));
+    data.push({ day: d, count });
+    if (count > maxVal) maxVal = count;
+  }
+
+  if (maxVal === 0) maxVal = 1;
+
+  const w = 650, h = 120, pad = 30;
+  const barW = Math.max(4, Math.min(14, (w - pad * 2) / data.length - 2));
+  const todayNum = getTodayDayNum();
+
+  let bars = '';
+  data.forEach((item, i) => {
+    const x = pad + i * ((w - pad * 2) / data.length) + barW / 2;
+    const barH = (item.count / maxVal) * (h - pad * 2);
+    const y = h - pad - barH;
+    const isToday = todayNum >= item.day && todayNum < item.day + step;
+    const color = isToday ? '#ef4444' : (item.count > 0 ? '#8b5cf6' : '#e2e8f0');
+    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="2" fill="${color}" opacity="0.8">
+      <title>วันที่ ${item.day}: ${item.count} งาน</title>
+    </rect>`;
+  });
+
+  // X-axis labels
+  let labels = '';
+  const labelStep = Math.max(1, Math.floor(data.length / 8));
+  for (let i = 0; i < data.length; i += labelStep) {
+    const x = pad + i * ((w - pad * 2) / data.length) + barW / 2;
+    const d = dayToDate(data[i].day);
+    labels += `<text x="${x}" y="${h - 6}" text-anchor="middle" font-size="9" fill="#94a3b8">${d.getDate()}/${d.getMonth()+1}</text>`;
+  }
+
+  return `<div style="overflow-x:auto">
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:${w}px;height:auto">
+      <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e2e8f0" stroke-width="1"/>
+      ${bars}
+      ${labels}
+    </svg>
+  </div>`;
+}
+
+// ==================== ACTIONS ====================
+function setView(v) {
+  currentView = v;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view===v));
+  render();
+}
+function toggleTask(wId, tId) {
+  const t = workers.find(w=>w.id===wId)?.tasks.find(t=>t.id===tId);
+  if (t) { t.completed = !t.completed; render(); }
+}
+function deleteTask(wId, tId) {
+  const w = workers.find(w=>w.id===wId);
+  if (w) { w.tasks = w.tasks.filter(t=>t.id!==tId); render(); }
+}
+function deleteWorker(wId) {
+  if (!confirm('ต้องการลบช่างคนนี้หรือไม่?')) return;
+  workers = workers.filter(w=>w.id!==wId); render();
+}
+
+// ==================== MODALS ====================
+function openModal(id) { document.getElementById('modal'+id).classList.add('active'); }
+function closeAllModals() { document.querySelectorAll('.modal-overlay').forEach(m=>m.classList.remove('active')); }
+
+function addWorker() {
+  const name = document.getElementById('inputWorkerName').value.trim();
+  const role = document.getElementById('inputWorkerRole').value.trim();
+  if (!name) { alert('กรุณาใส่ชื่อช่าง'); return; }
+  workers.push({ id:++nextId, name, role:role||'-', tasks:[] });
+  document.getElementById('inputWorkerName').value = '';
+  document.getElementById('inputWorkerRole').value = '';
+  closeAllModals(); render();
+}
+
+function openAddTaskForWorker(wId) {
+  editingWorkerId = wId;
+  const sel = document.getElementById('inputTaskWorker');
+  sel.innerHTML = workers.map(w=>`<option value="${w.id}" ${w.id===wId?'selected':''}>${w.name}</option>`).join('');
+  document.getElementById('inputTaskName').value = '';
+  document.getElementById('inputTaskStartDate').value = fmtISO(projectStart);
+  document.getElementById('inputTaskDuration').value = '3';
+  openModal('AddTask');
+}
+
+function addTask() {
+  const wId = parseInt(document.getElementById('inputTaskWorker').value);
+  const name = document.getElementById('inputTaskName').value.trim();
+  const startDate = new Date(document.getElementById('inputTaskStartDate').value + 'T00:00:00');
+  const dur = parseInt(document.getElementById('inputTaskDuration').value);
+  if (!name) { alert('กรุณาใส่ชื่องาน'); return; }
+  const startDay = dateToDay(startDate);
+  const w = workers.find(w=>w.id===wId);
+  if (w) { w.tasks.push({ id:++nextId, name, startDay, duration:dur, completed:false }); }
+  closeAllModals(); render();
+}
+
+function openEditTask(wId, tId) {
+  editingWorkerId = wId; editingTaskId = tId;
+  const t = workers.find(w=>w.id===wId)?.tasks.find(t=>t.id===tId);
+  if (!t) return;
+  document.getElementById('editTaskName').value = t.name;
+  document.getElementById('editTaskStartDate').value = fmtISO(dayToDate(t.startDay));
+  document.getElementById('editTaskDuration').value = t.duration;
+  openModal('EditTask');
+}
+
+function saveEditTask() {
+  const t = workers.find(w=>w.id===editingWorkerId)?.tasks.find(t=>t.id===editingTaskId);
+  if (!t) return;
+  t.name = document.getElementById('editTaskName').value.trim();
+  const startDate = new Date(document.getElementById('editTaskStartDate').value + 'T00:00:00');
+  t.startDay = dateToDay(startDate);
+  t.duration = parseInt(document.getElementById('editTaskDuration').value);
+  closeAllModals(); render();
+}
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) closeAllModals(); });
+});
+
+init();
+</script>
+</body>
+</html>
